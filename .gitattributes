@@ -1,7 +1,6 @@
-# exclude knitted HTML reports & notebooks from language stats
-*.html linguist-generated=true
-*.nb.html linguist-generated=true
-
-# count R Markdown files as R code
-*.[Rr]md linguist-detectable=true
-*.[Rr]md linguist-language=R
+# exclude generated HTML reports
+*.html linguist-generated=true linguist-detectable=false
+# count R Markdown as R
+*.[Rr]md linguist-language=R linguist-detectable=true
+# count R scripts as R
+*.[Rr] linguist-language=R linguist-detectable=true
