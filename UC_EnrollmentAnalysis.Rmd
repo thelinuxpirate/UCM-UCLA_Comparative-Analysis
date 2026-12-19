@@ -1,0 +1,203 @@
+---
+title: "DSA001 Final Project | Enrollment Planning: UC Merced & UCLA"
+author: "Daniel Martinez, Lesly Pueblas"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+---
+
+## Research question
+**How can historical enrollment, application, & admission trends inform future enrollment planning across UC Merced & UCLA?**
+
+By comparing both campuses, the UC system can develop enrollment strategies that reflect each campus's growth patterns & resource needs.
+
+```{r setup, message=FALSE, warning=FALSE}
+library(ggplot2)
+knitr::opts_chunk$set(fig.width=9, fig.height=5, dpi=150)
+colors <- c("UC Merced"="#AD91D6", "UCLA"="#79BCE8")
+theme_set(theme_minimal(base_size=14))
+dir.create("Figures", showWarnings=FALSE)
+```
+
+## Data Import & Cleaning
+
+We downloaded the data from the official UC Information Center and combined it by campus & year. The admissions files are CSVs, while the historical enrollment files are tab-separated exports. Each row in the combined data represents one campus in one year.
+
+The paths below use the filenames of our downloaded CSVs in the `UC-Data` folder.
+```{r applicants}
+# Applications
+ucm_apps <- read.csv("UC-Data/UCM_Applicants.csv", fileEncoding="UTF-8-BOM")
+ucla_apps <- read.csv("UC-Data/UCLA_Applicants.csv", fileEncoding="UTF-8-BOM")
+
+applicants <- rbind(
+  data.frame(Campus="UC Merced", Year=ucm_apps$Academic.Yr,
+             Applicants=ucm_apps$app.redacted.calc),
+  data.frame(Campus="UCLA", Year=ucla_apps$Academic.Yr,
+             Applicants=ucla_apps$app.redacted.calc)
+)
+```
+
+```{r admits}
+# Admissions
+ucm_admits <- read.csv("UC-Data/UCM_Admits.csv", fileEncoding="UTF-8-BOM")
+ucla_admits <- read.csv("UC-Data/UCLA_Admits.csv", fileEncoding="UTF-8-BOM")
+
+admits <- rbind(
+  data.frame(Campus="UC Merced", Year=ucm_admits$Academic.Yr,
+             Admits=ucm_admits$adm.redacted.calc),
+  data.frame(Campus="UCLA", Year=ucla_admits$Academic.Yr,
+             Admits=ucla_admits$adm.redacted.calc)
+)
+```
+
+```{r enrollees}
+# Incoming Students
+ucm_new <- read.csv("UC-Data/UCM_FreshmanEnrollment.csv", fileEncoding="UTF-8-BOM")
+ucla_new <- read.csv("UC-Data/UCLA_FreshmanEnrollment.csv", fileEncoding="UTF-8-BOM")
+
+enrollees <- rbind(
+  data.frame(Campus="UC Merced", Year=ucm_new$Academic.Yr,
+             Enrollees=ucm_new$enr.redacted.calc),
+  data.frame(Campus="UCLA", Year=ucla_new$Academic.Yr,
+             Enrollees=ucla_new$enr.redacted.calc)
+)
+```
+
+```{r enrollment}
+# Historical Fall Enrollment
+ucm_enrollment <- read.delim("UC-Data/UCM_FallEnrollmentHistory.csv",
+                            fileEncoding="UTF-16LE")
+ucla_enrollment <- read.delim("UC-Data/UCLA_FallEnrollmentHistory.csv",
+                             fileEncoding="UTF-16LE")
+
+ucm_enrollment$Campus <- "UC Merced"
+ucla_enrollment$Campus <- "UCLA"
+enrollment <- rbind(ucm_enrollment, ucla_enrollment)
+
+# rename columns and remove commas before converting to numbers
+names(enrollment) <- c("Year", "Total", "Undergraduate", "Graduate",
+                       "HealthScience", "Campus")
+enrollment$Total <- as.numeric(gsub(",", "", enrollment$Total))
+enrollment$Undergraduate <- as.numeric(gsub(",", "", enrollment$Undergraduate))
+enrollment$Graduate <- as.numeric(gsub(",", "", enrollment$Graduate))
+enrollment$HealthScience <- as.numeric(gsub(",", "", enrollment$HealthScience))
+
+# compare both campuses from 2005 onward
+enrollment <- subset(enrollment, Year >= 2005 & !is.na(Total))
+```
+
+```{r combined-data}
+# combine data by campus and year
+admissions <- merge(applicants, admits, by=c("Campus", "Year"))
+admissions$AdmissionRate <- admissions$Admits / admissions$Applicants
+
+annual <- merge(admissions, enrollment, by=c("Campus", "Year"))
+annual <- merge(annual, enrollees, by=c("Campus", "Year"), all.x=TRUE)
+
+knitr::kable(annual)
+```
+
+## Historical Enrollment
+```{r graph1}
+p1 <- ggplot(enrollment, aes(Year, Undergraduate, color=Campus)) +
+  geom_line() + geom_point() +
+  scale_color_manual(values=colors) +
+  labs(title="Undergraduate enrollment since 2005", x="Fall year", y="Undergraduate students", color=NULL,
+       caption="Source: UC Historical Fall Enrollment")
+p1
+ggsave("Figures/01_enrollment.png", p1, width=9, height=5, dpi=300)
+```
+
+UC Merced grew from 841 to 8,243 undergraduate students between 2005 & 2025, while UCLA reached 32,900 in 2025. UC Merced experienced rapid growth from a smaller enrollment base, followed by slower growth in recent years. These differences can inform campus-specific housing, staffing & infrastructure planning.
+
+## Student Demand & Admission Decisions
+```{r graph2}
+latest <- 2025
+p2 <- ggplot(subset(admissions, Year == latest),
+             aes(Campus, AdmissionRate * 100, fill=Campus)) +
+  geom_col() +
+  scale_fill_manual(values=colors) +
+  labs(title=paste("Admission rates in", latest), x=NULL, y="Admission rate (%)",
+       caption="Source: UC Undergraduate Admissions Summary") + theme(legend.position="none")
+p2
+ggsave("Figures/02_admission_rates.png", p2, width=9, height=5, dpi=300)
+```
+In 2025, the reported applicant and admit counts give admission rates of approximately 92.2% for UC Merced & 11.6% for UCLA, assuming the exports use matching filters. This contrast supports campus-specific admission targets & recruitment strategies.
+
+```{r graph3}
+p3 <- ggplot(annual, aes(Applicants, Undergraduate, color=Campus)) +
+  geom_point(size=3) +
+  scale_color_manual(values=colors) +
+  labs(title="Student demand versus campus enrollment, 2017–2025", x="Annual applicants", y="Total undergraduate enrollment", color=NULL,
+       caption="Each point is a campus-year. Sources: UC Admissions and Fall Enrollment")
+p3
+ggsave("Figures/03_demand_vs_enrollment.png", p3, width=9, height=5, dpi=300)
+```
+
+Between 2024 & 2025, UC Merced applications increased by 52.7%, while undergraduate enrollment decreased by 1.5%. Higher application counts do not necessarily translate into higher enrollment. Administrators should consider application, admission & enrollment trends together. The comparison is descriptive, not causal.
+
+## Admitted Students by Institution Type
+The remaining two files describe admits by prior institution category, not new enrollment. Published rounded percentages are used directly; suppressed cells remain missing.
+
+```{r school-type}
+# skip the header row; columns 1, 2 and 11 are institution, measure and 2025
+ucm_school <- read.delim("UC-Data/UCM_UnderGradAdmissions.csv",
+                         fileEncoding="UTF-16LE", header=FALSE, skip=1)
+ucla_school <- read.delim("UC-Data/UCLA_UnderGradAdmissions.csv",
+                          fileEncoding="UTF-16LE", header=FALSE, skip=1)
+
+ucm_school$Campus <- "UC Merced"
+ucla_school$Campus <- "UCLA"
+school <- rbind(ucm_school, ucla_school)
+
+# keep only the published percentage rows
+school <- subset(school, grepl("percent", V2))
+school$Institution <- school$V1
+school$Share <- as.numeric(gsub("%", "", school$V11))
+
+p4 <- ggplot(subset(school, !is.na(Share)), aes(Institution, Share, fill=Campus)) + geom_col(position="dodge") + coord_flip() +
+  scale_fill_manual(values=colors) +
+  labs(title=paste("Admitted students by prior institution type,", latest), x=NULL, y="Share of admits (%)", fill=NULL,
+       caption="Source: UC Undergraduate Admissions Summary; rounded published percentages")
+p4
+ggsave("Figures/04_institution_type.png", p4, width=9, height=5, dpi=300)
+```
+
+## Incoming Enrollment Trends
+The new exports report Enrollees, but their filenames suggest freshman-only
+counts. The CSVs don't record the dashboard applicant-type filter. Therefore
+we show these counts separately and don't calculate yield.
+
+```{r incoming}
+p5 <- ggplot(enrollees, aes(Year, Enrollees, color=Campus)) +
+  geom_line() + geom_point() +
+  scale_color_manual(values=colors) +
+  labs(title="Incoming enrollment, 2017–2025", x="Year",
+       y="Reported enrollees", color=NULL,
+       caption="Source: UC Undergraduate Admissions Summary; confirm applicant-type filters")
+p5
+ggsave("Figures/05_incoming_enrollment.png", p5, width=9, height=5, dpi=300)
+
+```
+
+UC Merced's reported incoming enrollment decreased from 2,093 to 1,982 between 2024 & 2025, while UCLA's remained relatively stable (6,610 to 6,551). Incoming enrollment provides additional information beyond applications & admits for short-term housing, classroom & staffing plans.
+
+## Summary Statistics
+```{r summary}
+summary_data <- subset(annual, Year %in% c(2017, 2024, 2025))
+summary_data$AdmissionRate <- round(summary_data$AdmissionRate * 100, 1)
+knitr::kable(summary_data[c("Campus", "Year", "Applicants", "Admits",
+                           "AdmissionRate", "Enrollees", "Undergraduate", "Total")])
+# compare undergraduate enrollment in the first and last years
+knitr::kable(subset(enrollment, Year %in% c(min(Year), max(Year))))
+
+ucm_2024 <- subset(annual, Campus == "UC Merced" & Year == 2024)
+ucm_2025 <- subset(annual, Campus == "UC Merced" & Year == 2025)
+round((ucm_2025$Applicants / ucm_2024$Applicants - 1) * 100, 1)
+round((ucm_2025$Undergraduate / ucm_2024$Undergraduate - 1) * 100, 1)
+```
+## Sources
+
+- [UC Undergraduate Admissions Summary](https://www.universityofcalifornia.edu/about-uc/information-center/undergraduate-admissions-summary)
+- [UC Historical Fall Enrollment](https://www.universityofcalifornia.edu/about-uc/information-center/uc-historical-fall-enrollment-1869-present)
