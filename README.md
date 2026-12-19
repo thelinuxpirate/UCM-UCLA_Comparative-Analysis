@@ -1,2 +1,7 @@
-# UCM-UCLA_Comparative-Analysis
-A comparative data analysis of UC Merced &amp; UCLA using historical application, admission, &amp; enrollment trends to inform future enrollment planning. Developed using R, ggplot2, &amp; official UC Information Center datasets
+# Data Sources
+All datasets used in this project were obtained from the publicly accessible University of California Information Center.
+
+- [UC Undergraduate Admissions Summary](https://www.universityofcalifornia.edu/about-uc/information-center/undergraduate-admissions-summary)
+- [UC Historical Fall Enrollment](https://www.universityofcalifornia.edu/about-uc/information-center/uc-historical-fall-enrollment-1869-present)
+
+The datasets contain aggregated university statistics & are included for academic analysis & reproducibility. Any applicable third-party data rights remain with their respective holders.
